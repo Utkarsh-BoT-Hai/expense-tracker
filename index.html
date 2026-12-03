@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense & Budget Tracker</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background: #f4f6f8; color: #1f2937;
+      display: flex; justify-content: center;
+    }
+    .app {
+      width: 100%; max-width: 480px;
+      background: #ffffff; padding: 20px;
+      border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    }
+    h1 { margin: 0 0 16px; font-size: 1.4rem; text-align: center; }
+    .card {
+      background: #f9fafb; border: 1px solid #e5e7eb;
+      padding: 14px; border-radius: 10px; margin-bottom: 16px;
+    }
+    .card.over-budget {
+      background: #fef2f2; border: 2px solid #dc2626; color: #991b1b;
+    }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    input, select, button {
+      width: 100%; padding: 10px 12px;
+      border-radius: 8px; border: 1px solid #d1d5db; font-size: 1rem;
+    }
+    button {
+      background: #2563eb; color: white; border: none;
+      font-weight: 600; cursor: pointer;
+    }
+    button:active { opacity: 0.9; }
+    .btn-danger { background: #dc2626; margin-top: 12px; }
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 8px; margin-top: 10px; font-size: 0.9rem;
+    }
+    .pill {
+      background: #fff; border: 1px solid #e5e7eb;
+      padding: 8px; border-radius: 8px;
+    }
+    .warning-text {
+      display: none; font-weight: 700; color: #dc2626;
+      margin-top: 8px; font-size: 0.95rem;
+    }
+    .over-budget .warning-text { display: block; }
+    ul { list-style: none; padding: 0; margin: 12px 0 0; }
+    li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #f3f4f6;
+    }
+    .meta { font-size: 0.8rem; color: #6b7280; }
+    .del-btn {
+      width: auto; background: #fee2e2; color: #b91c1c;
+      padding: 4px 10px; font-size: 0.85rem; margin-left: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Daily Expense Tracker</h1>
+
+    <!-- Monthly Budget Section -->
+    <div class="card" id="budgetCard">
+      <div class="row">
+        <input type="number" id="budgetInput" placeholder="Set Monthly Budget (₹)" />
+        <button style="width: 40%;" onclick="saveBudget()">Set</button>
+      </div>
+      <div><strong>Total Spent:</strong> ₹<span id="totalSpent">0</span> / ₹<span id="budgetDisplay">0</span></div>
+      <div class="warning-text" id="warningMsg">⚠️ Budget Limit Exceeded!</div>
+
+      <div class="summary-grid">
+        <div class="pill">🍔 Food: ₹<span id="sumFood">0</span></div>
+        <div class="pill">🚌 Travel: ₹<span id="sumTravel">0</span></div>
+        <div class="pill">💡 Bills: ₹<span id="sumBills">0</span></div>
+        <div class="pill">📦 Other: ₹<span id="sumOther">0</span></div>
+      </div>
+    </div>
+
+    <!-- Add Expense Form -->
+    <div class="card">
+      <div class="row">
+        <input type="text" id="titleInput" placeholder="Item (e.g., Chai, Auto)" />
+      </div>
+      <div class="row">
+        <input type="number" id="amountInput" placeholder="Amount (₹)" />
+        <select id="categoryInput">
+          <option value="Food">Food</option>
+          <option value="Travel">Travel</option>
+          <option value="Bills">Bills</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <button onclick="addExpense()">+ Add Expense</button>
+    </div>
+
+    <!-- Expense List -->
+    <ul id="expenseList"></ul>
+    <button class="btn-danger" onclick="clearAll()">Clear All Expenses</button>
+  </div>
+
+  <script>
+    // 1. Load saved data from localStorage
+    let expenses = JSON.parse(localStorage.getItem("expenses_v2")) || [];
+    let monthlyBudget = Number(localStorage.getItem("monthly_budget")) || 0;
+
+    function saveData() {
+      localStorage.setItem("expenses_v2", JSON.stringify(expenses));
+      localStorage.setItem("monthly_budget", monthlyBudget);
+    }
+
+    function saveBudget() {
+      const val = Number(document.getElementById("budgetInput").value);
+      if (val >= 0) {
+        monthlyBudget = val;
+        saveData();
+        render();
+      }
+    }
+
+    function addExpense() {
+      const title = document.getElementById("titleInput").value.trim();
+      const amount = Number(document.getElementById("amountInput").value);
+      const category = document.getElementById("categoryInput").value;
+
+      if (!title || amount <= 0) {
+        alert("Please enter a valid item name and amount.");
+        return;
+      }
+
+      expenses.unshift({
+        id: Date.now(),
+        title,
+        amount,
+        category,
+        date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+      });
+
+      document.getElementById("titleInput").value = "";
+      document.getElementById("amountInput").value = "";
+      saveData();
+      render();
+    }
+
+    function deleteOne(id) {
+      expenses = expenses.filter(item => item.id !== id);
+      saveData();
+      render();
+    }
+
+    function clearAll() {
+      if (expenses.length === 0) return;
+      if (confirm("Delete all saved expenses? This cannot be undone.")) {
+        expenses = [];
+        saveData();
+        render();
+      }
+    }
+
+    function render() {
+      const list = document.getElementById("expenseList");
+      list.innerHTML = "";
+
+      let total = 0;
+      const catTotals = { Food: 0, Travel: 0, Bills: 0, Other: 0 };
+
+      expenses.forEach(item => {
+        total += item.amount;
+        if (catTotals[item.category] !== undefined) {
+          catTotals[item.category] += item.amount;
+        }
+
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div>
+            <strong>${item.title}</strong>
+            <div class="meta">${item.category} • ${item.date}</div>
+          </div>
+          <div>
+            <strong>₹${item.amount}</strong>
+            <button class="del-btn" onclick="deleteOne(${item.id})">✕</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+
+      // Update totals & category pills
+      document.getElementById("totalSpent").textContent = total;
+      document.getElementById("budgetDisplay").textContent = monthlyBudget;
+      document.getElementById("sumFood").textContent = catTotals.Food;
+      document.getElementById("sumTravel").textContent = catTotals.Travel;
+      document.getElementById("sumBills").textContent = catTotals.Bills;
+      document.getElementById("sumOther").textContent = catTotals.Other;
+
+      // Red warning check
+      const card = document.getElementById("budgetCard");
+      const warningMsg = document.getElementById("warningMsg");
+      if (monthlyBudget > 0 && total > monthlyBudget) {
+        card.classList.add("over-budget");
+        warningMsg.textContent = `⚠️ Over budget by ₹${total - monthlyBudget}!`;
+      } else {
+        card.classList.remove("over-budget");
+      }
+    }
+
+    // Initial render on page load
+    render();
+  </script>
+</body>
+</html>
